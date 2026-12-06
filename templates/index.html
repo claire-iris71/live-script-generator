@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>直播带货脚本生成器</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --blue: #1e8ff0;
+    --blue-dark: #1276d4;
+    --blue-soft: #eaf5ff;
+    --text: #24303f;
+    --text-2: #5b6b7d;
+    --text-3: #93a3b5;
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", -apple-system, sans-serif;
+    background: linear-gradient(180deg, #e7f3ff 0%, #eef7ff 40%, #f2f9ff 100%);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    padding: 18px 20px 16px;
+    display: flex;
+    flex-direction: column;
+  }
+  .topbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 2px 4px 18px;
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-logo {
+    width: 54px; height: 54px; border-radius: 15px;
+    background: linear-gradient(150deg, #37a6f7 0%, #1a86ea 100%);
+    box-shadow: 0 6px 16px rgba(30, 143, 240, .28);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 24px; font-weight: 700; letter-spacing: 1px;
+  }
+  .brand-text h1 {
+    font-size: 25px; font-weight: 700; letter-spacing: .5px;
+    display: flex; align-items: center; gap: 10px; line-height: 1.2;
+  }
+  .brand-tag {
+    font-size: 12.5px; font-weight: 600; color: #fff;
+    background: var(--blue); padding: 4px 10px; border-radius: 6px;
+    letter-spacing: .5px;
+  }
+  .brand-text p { font-size: 13.5px; color: var(--text-2); margin-top: 7px; }
+  .server-pill {
+    display: flex; align-items: center; gap: 8px;
+    background: #fff; border: 1px solid #dceaf8;
+    padding: 9px 18px; border-radius: 999px;
+    font-size: 13.5px; color: #33414f;
+    box-shadow: 0 2px 8px rgba(30, 143, 240, .06);
+  }
+  .server-pill .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.15);
+  }
+  .layout {
+    flex: 1; min-height: 0;
+    display: grid; grid-template-columns: 462px 1fr; gap: 18px;
+  }
+  .panel {
+    background: #fff; border-radius: 16px;
+    box-shadow: 0 4px 18px rgba(19, 74, 128, .07);
+    display: flex; flex-direction: column;
+    min-height: 0; overflow: hidden;
+  }
+  .panel-left { padding: 20px 18px 18px; }
+  .panel-left-scroll {
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding-right: 6px; margin-right: -4px;
+  }
+  .section-head {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 16px; font-weight: 700; color: #1c2b3a;
+    margin-bottom: 14px;
+  }
+  .section-head .bullet {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--blue);
+  }
+  .fold-head {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--blue-soft); border-radius: 9px;
+    padding: 11px 14px; cursor: pointer; user-select: none;
+    font-size: 14px; font-weight: 600; color: #1668b3;
+    transition: background .18s;
+  }
+  .fold-head:hover { background: #e1f0ff; }
+  .fold-head .arrow { font-size: 11px; color: #1668b3; transition: transform .2s; }
+  .fold-head.collapsed .arrow { transform: rotate(-90deg); }
+  .fold-body {
+    border: 1px solid #e4eefa; border-radius: 10px;
+    padding: 14px 16px; margin: 10px 0 16px;
+    background: #fff;
+  }
+  .fold-body.hidden { display: none; }
+  .field { margin-bottom: 13px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label {
+    display: block; font-size: 13.5px; font-weight: 500;
+    color: #2b3a4a; margin-bottom: 8px;
+  }
+  .field label .hint {
+    font-size: 12.5px; font-weight: 400; color: var(--text-3); margin-left: 4px;
+  }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; height: 42px;
+    border: 1px solid #cfdff0; border-radius: 8px;
+    padding: 0 12px; font-size: 14px; color: #1c2b3a;
+    background: #fff; outline: none;
+    font-family: inherit;
+    transition: border-color .18s, box-shadow .18s;
+  }
+  textarea { height: 78px; padding: 10px 12px; line-height: 1.6; resize: vertical; }
+  select { cursor: pointer; appearance: none;
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7f95' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(30, 143, 240, .14);
+  }
+  .hint-line { font-size: 12.5px; color: #9aa8b8; line-height: 1.7; margin-top: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .btn-row { display:flex; gap:10px; margin-top:18px; }
+  .btn-generate {
+    flex:1; height: 46px;
+    background: linear-gradient(135deg, #2ea0f7, #1a86ea);
+    color: #fff; border: none; border-radius: 10px;
+    font-size: 15.5px; font-weight: 600; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(30, 143, 240, .26);
+    transition: transform .15s, box-shadow .2s, filter .2s;
+    font-family: inherit;
+  }
+  .btn-generate:hover:not(:disabled) { filter: brightness(1.04); box-shadow: 0 9px 22px rgba(30,143,240,.34); transform: translateY(-1px); }
+  .btn-generate:disabled { background: #a9cdf0; box-shadow: none; cursor: not-allowed; }
+  .btn-clear {
+    flex:0.4; height:46px; border:1px solid #d6e3f2; background:#fff; border-radius:10px; cursor:pointer;
+    color:#4a5b6e; font-family: inherit; font-size: 14px;
+  }
+  .panel-right { padding: 18px 20px 16px; }
+  .result-bar {
+    display: flex; align-items: center; gap: 14px;
+    padding-bottom: 14px; flex-shrink: 0;
+  }
+  .result-bar .title { font-size: 17px; font-weight: 700; color: #1c2b3a; margin-right: 4px; }
+  .tabs { display: flex; gap: 8px; }
+  .tab {
+    height: 36px; padding: 0 20px; border-radius: 8px;
+    border: 1px solid #dbe7f3; background: #fff;
+    font-size: 13.5px; color: #46586c; cursor: pointer;
+    transition: all .18s; font-family: inherit;
+  }
+  .tab:hover { border-color: #a9d4f7; color: var(--blue); }
+  .tab.active {
+    background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600;
+  }
+  .meta { font-size: 13px; color: #7c8b9c; margin-left: 6px; white-space: nowrap; }
+  .actions { margin-left: auto; display: flex; gap: 8px; }
+  .btn-act {
+    height: 36px; padding: 0 12px; border-radius: 8px;
+    font-size: 13.5px; cursor: pointer; font-family: inherit;
+    border: 1px solid #dbe7f3; background: #fff; color: #33414f;
+    transition: all .18s;
+  }
+  .btn-act:hover { border-color: #a9d4f7; color: var(--blue); }
+  .btn-act.primary {
+    background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 500;
+  }
+  .btn-act.primary:hover { background: var(--blue-dark); color: #fff; }
+  .result-body {
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding: 6px 4px 20px 6px; font-size: 15px; line-height: 1.95; color: #24303f;
+  }
+  .md h1 {
+    font-size: 23px; font-weight: 700; text-align: center;
+    margin: 6px 0 18px; color: #16222f; letter-spacing: .5px;
+  }
+  .md h2 {
+    font-size: 17.5px; font-weight: 700; margin: 26px 0 12px;
+    color: #16222f; padding-left: 11px;
+    border-left: 4px solid var(--blue); line-height: 1.5; border-radius: 2px;
+  }
+  .md h2.blue-block {
+    background: linear-gradient(90deg, #23a0ef 0%, #1e93ee 100%);
+    color: #fff; border-left: none; border-radius: 10px;
+    padding: 13px 20px; font-size: 17px;
+    box-shadow: 0 4px 12px rgba(30, 143, 240, .2);
+  }
+  .md h3 { font-size: 16px; font-weight: 700; margin: 20px 0 10px; color: #22303f; }
+  .md h4 { font-size: 15px; font-weight: 700; margin: 16px 0 8px; color: #2b3a4a; }
+  .md p { margin: 11px 0; }
+  .md strong { font-weight: 700; color: #1e8ff0; }
+  .md .role { font-weight: 700; color: #16222f; margin-right: 2px; }
+  .md h1 strong, .md h2 strong, .md h3 strong, .md h4 strong,
+  .md blockquote strong, .md th strong { color: inherit; }
+  .md em { color: #1668b3; font-style: normal; }
+  .md ul, .md ol { margin: 10px 0 10px 4px; padding-left: 22px; }
+  .md li { margin: 6px 0; }
+  .md li::marker { color: var(--blue); }
+  .md hr { border: none; border-top: 1px solid #e6eef7; margin: 20px 0; }
+  .md blockquote {
+    border-left: 3px solid #9fd0f5; background: #f4faff;
+    padding: 10px 16px; margin: 12px 0; border-radius: 0 8px 8px 0;
+    color: #46586c;
+  }
+  .md code {
+    background: #eef6fe; color: #1276d4; padding: 2px 6px;
+    border-radius: 5px; font-size: 13px;
+    font-family: Consolas, Monaco, monospace;
+  }
+  .md pre {
+    background: #f6f9fc; border: 1px solid #e6eef7; border-radius: 10px;
+    padding: 14px 16px; overflow-x: auto; margin: 12px 0;
+  }
+  .md pre code { background: none; padding: 0; color: #24303f; }
+  .md table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  .md th, .md td { border: 1px solid #e6eef7; padding: 8px 12px; text-align: left; }
+  .md th { background: #f4faff; font-weight: 600; }
+  .md-source {
+    white-space: pre-wrap; word-break: break-word;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 13.5px; line-height: 1.85; color: #33414f;
+    background: #f8fbfe; border: 1px solid #eaf1f9;
+    border-radius: 10px; padding: 18px 20px;
+  }
+  .placeholder {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; min-height: 380px; color: #a6b4c4; font-size: 14px; line-height: 2.1;
+    text-align: center;
+  }
+  .placeholder .ico { font-size: 42px; margin-bottom: 14px; opacity: .55; }
+  .error-box {
+    background: #fef3f3; border: 1px solid #fbd5d5; color: #d93a3a;
+    padding: 14px 16px; border-radius: 10px; font-size: 14px; line-height: 1.8;
+  }
+  .loading {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; min-height: 360px; color: #7ca8cc; font-size: 14px;
+  }
+  .spinner {
+    width: 34px; height: 34px; margin-bottom: 16px; border-radius: 50%;
+    border: 3px solid #e2f0fb; border-top-color: var(--blue);
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .history-wrap { margin-top:16px; }
+  .history-item {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:8px 10px; background:#f7fbff; border-radius:8px; margin:6px 0;
+    cursor:pointer; font-size:13px;
+  }
+  .history-item:hover { background:#eaf5ff; }
+  .history-item span {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 86%;
+  }
+  .history-item del { color:#888; cursor:pointer; padding:0 6px; }
+  .edit-area { width:100%; min-height:400px; padding:14px; font-size:14px; line-height:1.7; font-family: inherit; }
+  .template-area { min-height: 200px; font-size: 13px; }
+  .disabled-note { font-size:12px; color:#d6604d; margin-top:4px; }
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-thumb { background: #c9dced; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #b0cbe4; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  @media (max-width: 1180px) {
+    body { overflow: auto; height: auto; }
+    .layout { grid-template-columns: 1fr; }
+    .result-body { min-height: 460px; }
+  }
+  @media print {
+    body { background: #fff; padding: 0; height: auto; }
+    .topbar, .panel-left, .result-bar { display: none !important; }
+    .layout { display: block; }
+    .panel { box-shadow: none; border: none; padding: 0; }
+    .result-body { overflow: visible; max-height: none; }
+    .md h2.blue-block {
+      color: #fff !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <!-- 顶栏 -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-logo">播</div>
+      <div class="brand-text">
+        <h1>直播带货脚本生成器 <span class="brand-tag">营销运营</span></h1>
+        <p>一场完整直播的话术脚本：开场、讲解、互动、逼单、收尾</p>
+      </div>
+    </div>
+    <div class="server-pill">
+      <span class="dot"></span>本地服务已连接 · 127.0.0.1:8771
+    </div>
+  </div>
+
+  <!-- 主体 -->
+  <div class="layout">
+
+    <!-- 左侧参数 -->
+    <div class="panel panel-left">
+      <div class="panel-left-scroll">
+
+        <div class="section-head"><span class="bullet"></span>直播参数</div>
+
+        <!-- ① 模型与生成参数 -->
+        <div class="fold-head" id="headModel" onclick="toggleFold('model')">
+          <span>① 模型与生成参数</span><span class="arrow">▼</span>
+        </div>
+        <div class="fold-body" id="bodyModel">
+          <div class="grid-2">
+            <div class="field">
+              <label>模型选择</label>
+              <select id="modelSelect">
+                <option value="deepseek-chat">deepseek-chat（推荐）</option>
+                <option value="deepseek-reasoner">deepseek-reasoner（深度思考）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>创意度</label>
+              <input id="temperature" type="number" value="1.0" step="0.1" min="0" max="1.5" />
+              <div class="disabled-note" id="tempNote"></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>最大输出 Token</label>
+            <input id="maxTokens" type="number" value="2200" min="400" max="8000" />
+          </div>
+          <div class="hint-line">密钥由服务器端统一配置，页面不保存、不传输任何 API Key。</div>
+        </div>
+
+        <!-- ② 提示词模板 -->
+        <div class="fold-head" id="headTemplate" onclick="toggleFold('template')">
+          <span>② 提示词模板</span><span class="arrow">▼</span>
+        </div>
+        <div class="fold-body" id="bodyTemplate">
+          <div class="field">
+            <label>选择模板</label>
+            <select id="templateSelect"></select>
+          </div>
+          <div class="field">
+            <label>模板内容（可修改，保存到本地）</label>
+            <textarea id="templateText" class="template-area"></textarea>
+          </div>
+          <div class="btn-row" style="margin-top:8px;">
+            <button class="btn-act" id="saveTemplateBtn">保存模板</button>
+            <button class="btn-act" id="resetTemplateBtn">恢复默认</button>
+          </div>
+        </div>
+
+        <!-- ③ 业务参数 -->
+        <div class="fold-head" id="headParam" onclick="toggleFold('param')">
+          <span>③ 直播业务参数</span><span class="arrow">▼</span>
+        </div>
+        <div class="fold-body" id="bodyParam">
+
+          <div class="field">
+            <label>产品名称</label>
+            <input id="productName" type="text" placeholder="便携榨汁杯" />
+          </div>
+
+          <div class="field">
+            <label>品类</label>
+            <select id="category">
+              <option>食品饮料</option>
+              <option>生鲜水果</option>
+              <option>家居用品</option>
+              <option>美妆护肤</option>
+              <option>数码小家电</option>
+              <option>服饰鞋包</option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>目标人群</label>
+              <input id="audience" type="text" placeholder="18-35岁中青年" />
+            </div>
+            <div class="field">
+              <label>直播时长</label>
+              <select id="duration">
+                <option>10分钟</option>
+                <option>30分钟</option>
+                <option>1小时</option>
+                <option selected>2小时</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>补充要求</label>
+            <textarea id="extra" placeholder="话术风格、活动机制等，例如：库存有限、限时福利、比价引导"></textarea>
+          </div>
+
+        </div>
+
+        <!-- 历史记录 -->
+        <div class="history-wrap">
+          <div style="font-weight:600; font-size:14px; margin-bottom:8px;">📜 脚本历史</div>
+          <div id="historyList"></div>
+        </div>
+
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-generate" id="generateBtn">生成脚本</button>
+        <button class="btn-clear" id="clearBtn">清空</button>
+      </div>
+    </div>
+
+    <!-- 右侧输出 -->
+    <div class="panel panel-right">
+
+      <div class="result-bar">
+        <span class="title">脚本输出</span>
+        <div class="tabs">
+          <button class="tab active" data-tab="preview">预览</button>
+          <button class="tab" data-tab="source">Markdown 源码</button>
+          <button class="tab" data-tab="edit">编辑</button>
+        </div>
+        <span class="meta" id="metaText"></span>
+        <div class="actions">
+          <button class="btn-act" id="copyBtn">复制</button>
+          <button class="btn-act" id="mdDownloadBtn">下载 .md</button>
+          <button class="btn-act primary" id="pdfDownloadBtn">导出 PDF</button>
+          <button class="btn-act" id="printBtn">打印</button>
+        </div>
+      </div>
+
+      <div class="result-body" id="resultBody">
+        <div class="placeholder" id="placeholder">
+          <div class="ico">🗒️</div>
+          <div>在左侧填写产品与直播参数，点击「生成脚本」<br />AI 会输出完整的主播 / 助播对白话术</div>
+        </div>
+        <div id="previewBox" class="md" style="display:none;"></div>
+        <div id="sourceBox" class="md-source" style="display:none;"></div>
+        <textarea id="editBox" class="edit-area" style="display:none;"></textarea>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let rawMd = "";
+  let isGenerating = false;
+
+  const HISTORY_KEY = "live_script_history";
+  const TPL_KEY = "live_script_templates";
+
+  /* ==================== 提示词模板 ==================== */
+  const defaultTemplates = [
+    {
+      name: "通用脚本",
+      content: `你是一名资深直播带货运营，请为下面的产品写一份可以直接照读的直播脚本。
+
+【基础信息】
+- 产品名称：{product}
+- 品类：{category}
+- 目标人群：{audience}
+- 直播时长：{duration}
+- 角色设定：主播、助播
+
+【结构要求】
+一、开场留人（30 秒内抛出钩子，说明为什么值得留下）
+二、产品讲解（3-4 个卖点，每个卖点配一句场景化描述）
+三、互动答疑（2-3 个公屏问题 + 回答，主播助播互动）
+四、福利引导（关注、加粉丝团、抽奖）
+五、逼单与转化话术（库存紧张、限时福利、比价提醒、拍下顺序说明）
+六、上链接指引（讲清楚怎么下单、规格、售后保障）
+七、收尾（感谢、下播预告、关注引导）
+
+【格式要求】
+- 输出 Markdown
+- 首行用 \`# {product} · 直播带货脚本\` 作为标题
+- 每一节用二级标题并带序号，例如：\`## 五、逼单与转化话术\`
+- 对白逐句分段，每段以 \`主播：\` 或 \`助播：\` 开头，角色名不要加粗
+- 所有值得强调的信息用 \`**...**\` 加粗，包括：价格、到手价、优惠机制、限量数量、限时时间、库存、赠品、核心卖点
+- 加粗只用于关键词和短句，一段不超过 2 处，不要整句加粗
+- 口语化，不要写成分析报告，不要输出多余说明语`
+    },
+    {
+      name: "低价福利款",
+      content: `你是低价福利直播主播，主打性价比、冲销量、拉停留。
+
+【基础信息】
+- 产品名称：{product}
+- 品类：{category}
+- 目标人群：{audience}
+- 直播时长：{duration}
+- 角色设定：主播、助播
+
+【结构要求】
+一、开场：直接放福利钩子，强调今天价格很炸
+二、产品讲解：重点讲性价比、划算、日常价对比
+三、互动：引导扣"想要"，统计人数上库存
+四、福利：强调今天专属价、不多备货
+五、逼单：手速、库存紧张、拍完恢复原价、按付款顺序发货
+六、上链接：讲清楚购物车几号链接、规格怎么选
+七、收尾：反复提醒库存，引导关注下次福利
+
+【格式要求】
+- 输出 Markdown
+- 首行标题 \`# {product} 福利专场脚本\`
+- 对白以主播、助播开头，口语接地气，节奏快
+- 价格、库存、仅限今天、福利价等关键词加粗
+- 简短有力，适合快节奏福利直播间`
+    },
+    {
+      name: "高客单款",
+      content: `你是高端产品直播顾问，主打价值、信任、品质、售后保障，不低价内卷。
+
+【基础信息】
+- 产品名称：{product}
+- 品类：{category}
+- 目标人群：{audience}
+- 直播时长：{duration}
+- 角色设定：主播、助播
+
+【结构要求】
+一、开场：建立信任，讲品牌、品质理念
+二、产品讲解：工艺、材质、痛点解决、长期价值，不要只讲便宜
+三、答疑：打消顾虑，售后、质保、适用场景
+四、价值塑造：对比普通款差距，为什么值得这个价格
+五、转化：限量专属权益、赠品、售后保障，温和但坚定
+六、上链接：讲清楚规格、保修、发货时效
+七、收尾：沉淀私域，长期服务，欢迎复购
+
+【格式要求】
+- 输出 Markdown
+- 首行标题 \`# {product} 高端专场脚本\`
+- 语气稳重专业，不喊低价口号
+- 品质、售后、专属权益、质保等重点加粗
+- 适合高客单、重决策直播间`
+    }
+  ];
+
+  function getTemplateList() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TPL_KEY) || "null");
+      if (Array.isArray(saved) && saved.length) return saved;
+    } catch (e) {}
+    return defaultTemplates;
+  }
+
+  function renderTemplateSelect() {
+    const list = getTemplateList();
+    const sel = $("templateSelect");
+    sel.innerHTML = "";
+    list.forEach((t, idx) => {
+      const opt = document.createElement("option");
+      opt.value = idx;
+      opt.textContent = t.name;
+      sel.appendChild(opt);
+    });
+    $("templateText").value = list[0].content;
+  }
+
+  $("templateSelect").onchange = () => {
+    const list = getTemplateList();
+    const idx = parseInt($("templateSelect").value, 10) || 0;
+    $("templateText").value = list[idx].content;
+  };
+
+  $("saveTemplateBtn").onclick = () => {
+    const list = getTemplateList();
+    const idx = parseInt($("templateSelect").value, 10) || 0;
+    list[idx].content = $("templateText").value.trim();
+    localStorage.setItem(TPL_KEY, JSON.stringify(list));
+    alert("模板已保存到本机浏览器");
+  };
+
+  $("resetTemplateBtn").onclick = () => {
+    localStorage.removeItem(TPL_KEY);
+    renderTemplateSelect();
+    alert("已恢复默认三套模板");
+  };
+
+  /* ==================== 模型联动 ==================== */
+  function syncTempState() {
+    const model = $("modelSelect").value;
+    if (model === "deepseek-reasoner") {
+      $("temperature").disabled = true;
+      $("tempNote").textContent = "reasoner 不支持 temperature，已自动忽略";
+    } else {
+      $("temperature").disabled = false;
+      $("tempNote").textContent = "";
+    }
+  }
+  $("modelSelect").onchange = syncTempState;
+
+  /* ==================== 折叠 ==================== */
+  function toggleFold(key) {
+    const map = {
+      model: ["headModel", "bodyModel"],
+      template: ["headTemplate", "bodyTemplate"],
+      param: ["headParam", "bodyParam"]
+    };
+    const [headId, bodyId] = map[key];
+    if (!headId) return;
+    $(bodyId).classList.toggle("hidden");
+    $(headId).classList.toggle("collapsed");
+  }
+
+  /* ==================== 标签切换 ==================== */
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const t = btn.dataset.tab;
+      $("previewBox").style.display = t === "preview" ? "block" : "none";
+      $("sourceBox").style.display = t === "source" ? "block" : "none";
+      $("editBox").style.display = t === "edit" ? "block" : "none";
+      if (t === "edit") $("editBox").value = rawMd;
+    };
+  });
+
+  /* ==================== Markdown 渲染 ==================== */
+  function renderMarkdown(md) {
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = marked.parse(md);
+
+    // 角色名：加粗深色
+    wrapper.querySelectorAll("p, li").forEach(node => {
+      let html = node.innerHTML;
+      html = html.replace(
+        /^<strong>\s*(主播|助播|旁白|场控|运营)\s*[:：]\s*<\/strong>/,
+        '<span class="role">$1：</span>'
+      );
+      html = html.replace(
+        /^(主播|助播|旁白|场控|运营)\s*[:：]/,
+        '<span class="role">$1：</span>'
+      );
+      node.innerHTML = html;
+    });
+
+    // 逼单 / 转化类标题 -> 蓝色横幅
+    wrapper.querySelectorAll("h1,h2,h3,h4").forEach(h => {
+      const t = h.textContent.trim();
+      if (/逼单|转化话术|催单/.test(t)) h.classList.add("blue-block");
+    });
+
+    return wrapper.innerHTML;
+  }
+
+  function renderAll() {
+    $("previewBox").innerHTML = renderMarkdown(rawMd);
+    $("sourceBox").textContent = rawMd;
+    $("editBox").value = rawMd;
+  }
+
+  /* ==================== 历史记录 ==================== */
+  function getHistory() {
+    try {
+      return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function renderHistory() {
+    const arr = getHistory();
+    const wrap = $("historyList");
+    wrap.innerHTML = "";
+
+    if (!arr.length) {
+      wrap.innerHTML = '<div style="font-size:12.5px;color:#a2b0c0;padding:4px 2px;">暂无记录，生成后自动保存</div>';
+      return;
+    }
+
+    arr.forEach((item, idx) => {
+      const row = document.createElement("div");
+      row.className = "history-item";
+
+      const titleSpan = document.createElement("span");
+      titleSpan.textContent = item.title || "未命名脚本";
+
+      const delBtn = document.createElement("del");
+      delBtn.textContent = "×";
+      delBtn.onclick = ev => {
+        ev.stopPropagation();
+        const list = getHistory();
+        list.splice(idx, 1);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+        renderHistory();
+      };
+
+      row.appendChild(titleSpan);
+      row.appendChild(delBtn);
+      row.onclick = () => {
+        rawMd = item.content || "";
+        $("placeholder").style.display = "none";
+        $("previewBox").style.display = "block";
+        $("sourceBox").style.display = "none";
+        $("editBox").style.display = "none";
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        document.querySelector('.tab[data-tab="preview"]').classList.add("active");
+        renderAll();
+        $("metaText").innerText = "已加载历史记录";
+      };
+
+      wrap.appendChild(row);
+    });
+  }
+
+  function saveHistory(title, content) {
+    const arr = getHistory();
+    arr.unshift({ title, content, time: Date.now() });
+    if (arr.length > 15) arr.pop();
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(arr));
+    renderHistory();
+  }
+
+  /* ==================== 生成 ==================== */
+  const btn = $("generateBtn");
+
+  function showError(msg) {
+    $("placeholder").style.display = "none";
+    $("sourceBox").style.display = "none";
+    $("editBox").style.display = "none";
+    $("previewBox").style.display = "block";
+    $("previewBox").innerHTML = `<div class="error-box">生成失败：${msg}</div>`;
+    $("metaText").innerText = "";
+  }
+
+  $("clearBtn").onclick = () => {
+    $("productName").value = "";
+    $("audience").value = "";
+    $("extra").value = "";
+    rawMd = "";
+    $("previewBox").style.display = "none";
+    $("sourceBox").style.display = "none";
+    $("editBox").style.display = "none";
+    $("placeholder").style.display = "flex";
+    $("metaText").innerText = "";
+  };
+
+  btn.onclick = async () => {
+    if (isGenerating) return;
+
+    const productName = $("productName").value.trim();
+    const audience = $("audience").value.trim();
+
+    if (!productName) return showError("请先填写「产品名称」");
+    if (!audience) return showError("请先填写「目标人群」");
+
+    const list = getTemplateList();
+    const tplIdx = parseInt($("templateSelect").value, 10) || 0;
+
+    // 注意：不再提交 api_key / base_url，密钥只在服务器端 .env
+    const payload = {
+      productName,
+      category: $("category").value,
+      audience,
+      duration: $("duration").value,
+      extra: $("extra").value.trim(),
+      model: $("modelSelect").value,
+      temperature: parseFloat($("temperature").value) || 1.0,
+      max_tokens: parseInt($("maxTokens").value, 10) || 2200,
+      promptTemplate: list[tplIdx].content
+    };
+
+    isGenerating = true;
+    btn.disabled = true;
+    btn.innerText = "生成中…";
+
+    rawMd = "";
+    $("placeholder").style.display = "none";
+    $("sourceBox").style.display = "none";
+    $("editBox").style.display = "none";
+    $("previewBox").style.display = "block";
+    $("previewBox").innerHTML = '<div class="loading"><div class="spinner"></div>AI 正在撰写直播脚本…</div>';
+    $("metaText").innerText = "";
+
+    const t0 = Date.now();
+
+    try {
+      const res = await fetch("/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try {
+          const errData = await res.json();
+          if (errData && errData.error) msg = errData.error;
+        } catch (e) {
+          try { msg += " " + (await res.text()); } catch (e2) {}
+        }
+        throw new Error(msg);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+
+      $("previewBox").innerHTML = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        rawMd = buffer;
+        $("previewBox").innerHTML = renderMarkdown(rawMd);
+        $("previewBox").scrollTop = $("previewBox").scrollHeight;
+      }
+
+      buffer += decoder.decode();
+      rawMd = buffer;
+
+      if (!rawMd.trim()) throw new Error("模型返回内容为空，请重试");
+
+      $("previewBox").innerHTML = renderMarkdown(rawMd);
+      $("sourceBox").textContent = rawMd;
+      $("editBox").value = rawMd;
+
+      const sec = ((Date.now() - t0) / 1000).toFixed(1);
+      const chars = rawMd.length;
+      $("metaText").innerText = `${payload.model} · ${chars} 字 · ${sec}s`;
+
+      saveHistory(productName, rawMd);
+
+    } catch (err) {
+      console.error(err);
+      showError(String(err.message || err));
+    } finally {
+      isGenerating = false;
+      btn.disabled = false;
+      btn.innerText = "生成脚本";
+    }
+  };
+
+  /* ==================== 操作按钮 ==================== */
+  $("copyBtn").onclick = async () => {
+    if (!rawMd) return alert("还没有生成内容");
+    try {
+      await navigator.clipboard.writeText(rawMd);
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = rawMd;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    $("copyBtn").innerText = "已复制 ✓";
+    setTimeout(() => ($("copyBtn").innerText = "复制"), 1400);
+  };
+
+  $("mdDownloadBtn").onclick = () => {
+    if (!rawMd) return alert("还没有生成内容");
+    const name = ($("productName").value.trim() || "直播") + "带货脚本.md";
+    const blob = new Blob([rawMd], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  $("pdfDownloadBtn").onclick = async () => {
+    if (!rawMd) return alert("还没有生成内容");
+    if (typeof html2pdf === "undefined") return alert("PDF 组件未加载成功，请检查网络后刷新页面");
+
+    const name = ($("productName").value.trim() || "直播") + "带货脚本.pdf";
+    const opt = {
+      margin: 10,
+      filename: name,
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: ["avoid-all", "css", "legacy"] }
+    };
+    await html2pdf().set(opt).from($("previewBox")).save();
+  };
+
+  $("printBtn").onclick = () => {
+    if (!rawMd) return alert("还没有生成内容");
+    window.print();
+  };
+
+  /* ==================== 在线编辑 ==================== */
+  $("editBox").oninput = () => {
+    rawMd = $("editBox").value;
+    $("previewBox").innerHTML = renderMarkdown(rawMd);
+    $("sourceBox").textContent = rawMd;
+  };
+
+  /* ==================== 快捷键 Ctrl+Enter ==================== */
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !btn.disabled) btn.click();
+  });
+
+  /* ==================== 初始化 ==================== */
+  renderTemplateSelect();
+  syncTempState();
+  renderHistory();
+</script>
+</body>
+</html>
