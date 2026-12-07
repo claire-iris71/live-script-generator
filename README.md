@@ -1,25 +1,25 @@
-# 直播带货脚本生成器
-基于 Flask + DeepSeek API 的直播脚本生成 Web 工具，支持流式输出 Markdown 话术脚本。
+# Live Streaming Script Generator
+A web tool built with Flask + DeepSeek API for generating live-stream scripts, supporting streaming Markdown output.
 
-## 功能
-- 自定义产品、人群、时长、补充需求
-- 多套提示词模板，支持自定义保存模板
-- 流式实时返回脚本，预览 / Markdown源码 / 在线编辑
-- 复制、导出 Markdown、导出 PDF、打印
-- 本地浏览器存储历史记录
-- API Key 在后端环境变量管理，前端不泄露密钥
+## Features
+- Customizable product, target audience, duration and additional requirements
+- Multiple prompt templates, with support for saving custom templates
+- Real-time streaming script output; preview / Markdown source code / in-place editing
+- Copy, export as Markdown, export as PDF and print
+- Local browser storage for history records
+- API Key managed via backend environment variables; secret keys are never exposed to the frontend
 
-## 技术栈
+## Tech Stack
 - Python + Flask
-- DeepSeek API（OpenAI 兼容接口）
-- 原生 HTML / JavaScript，Marked 渲染
-- python-dotenv 管理环境变量
+- DeepSeek API (OpenAI-compatible interface)
+- Native HTML / JavaScript, Marked for rendering
+- python-dotenv for environment variable management
 
-## 运行
-1. 克隆项目
-2. 创建虚拟环境，安装依赖
+## Run
+1. Clone the project
+2. Create a virtual environment and install dependencies
 ```bash
 python -m venv .venv
-# windows
+# Windows
 .venv\Scripts\activate
 pip install -r requirements.txt
